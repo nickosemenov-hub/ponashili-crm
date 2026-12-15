@@ -1,0 +1,16 @@
+{
+  "name": "PONASHILI CRM",
+  "short_name": "PONASHILI",
+  "description": "CRM для продаж и цеха премиальных ворсовых автоковриков",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c0d0b",
+  "theme_color": "#0c0d0b",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
