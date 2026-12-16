@@ -172,6 +172,9 @@ const at = (h, m, dd = 0) => { const d = new Date(); d.setDate(d.getDate() + dd)
 const localDate = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const waLink = (phone, text) => 'https://wa.me/' + digits(phone) + (text ? '?text=' + encodeURIComponent(text) : '');
 const val = id => (document.getElementById(id)?.value || '').trim();
+const money2num = x => { const d = String(x ?? '').replace(/\D/g, ''); return d ? +d : null; }; // «135.000», «135 000», «135000» → 135000
+const fmtNum = n => n == null || n === '' ? '' : Number(n).toLocaleString('ru');
+const minp = (id, v, ph = '0') => `<input id="${id}" type="text" inputmode="numeric" autocomplete="off" data-money value="${fmtNum(v)}" placeholder="${ph}">`;
 const sel = (id, arr, v) => `<select id="${id}">${arr.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
 const ruErr = m => {
   m = String(m || 'Ошибка');
@@ -440,7 +443,7 @@ function vOrder() {
   return top(esc(o.code), 1) + `<main><div class="card"><div class="row" style="align-items:flex-start"><div class="grow"><h2 style="font-size:21px">${esc(o.car)}</h2><div style="font-weight:700">${esc(o.kit)} · ${o.qty} компл.</div><div class="mute">${esc(o.client_name)}${o.client_phone ? ' · <a style="color:inherit" href="tel:+' + digits(o.client_phone) + '">' + esc(o.client_phone) + '</a>' : ''}</div></div>${pill(o.status)}</div>
 <div class="two sm" style="margin-top:12px"><div><span class="mute">Лекало</span><br><b>${o.pattern_id && pat(o.pattern_id) ? esc(pat(o.pattern_id).code) : '—'}</b></div><div><span class="mute">Срок</span><br><b>${fday(o.due_date)}</b></div><div style="grid-column:1/-1"><span class="mute">Материал</span><br><b>${esc(o.material)}</b></div><div><span class="mute">Швея</span><br><b>${o.sewer_id ? esc(pname(o.sewer_id)) : 'не назначена'}</b></div><div><span class="mute">Менеджер</span><br><b>${esc(pname(o.manager_id))}</b></div>${o.price && role() !== 'sew' ? `<div><span class="mute">Цена</span><br><b>${Number(o.price).toLocaleString('ru')} ₸</b></div>` : ''}</div>
 ${o.note && /wait/.test(o.status) ? `<div class="card" style="margin:12px 0 0;background:#3a2810;border:0;color:var(--warn);font-weight:700">${esc(o.note)}</div>` : ''}</div>
-<div class="card"><div class="steps">${steps(o)}</div></div>${D.photos[o.id] ? actions(o) : '<div class="spin"></div>'}
+${role() === 'admin' ? `<button class="btn alt" data-a="sheet" data-v="edit:${o.id}" style="margin:0 0 10px">✎ Редактировать заказ</button>` : ''}<div class="card"><div class="steps">${steps(o)}</div></div>${D.photos[o.id] ? actions(o) : '<div class="spin"></div>'}
 <div class="sec">История</div><div class="card sm">${(H || []).slice().reverse().map(h => `<div class="row" style="padding:4px 0;align-items:flex-start"><span class="grow">${ST[h.status]?.[0] || h.status}${h.by_id ? ' · ' + esc(pname(h.by_id).split(' ')[0]) : ''}${h.note ? '<br><span class="mute">' + esc(h.note) + '</span>' : ''}</span><span class="mute">${fd(h.created_at)}</span></div>`).join('') || '<span class="mute">—</span>'}</div></main>` + tabbar();
 }
 
@@ -510,7 +513,7 @@ function sheet() {
 <div class="two"><div><label for="ne">Ворс</label>${sel('ne', OPT.pile)}</div><div><label for="nw">Плотность</label>${sel('nw', OPT.dens)}</div></div>
 <div class="two"><div><label for="nb">Кант</label>${sel('nb', OPT.edge)}</div><div><label for="nx">Опции</label>${sel('nx', OPT.extra)}</div></div>
 <label for="nbs">Основа</label>${sel('nbs', OPT.base)}
-<div class="two"><div><label for="nr">Цена, ₸</label><input id="nr" type="number" inputmode="numeric" placeholder="0"></div><div><label for="nd">Срок</label><input id="nd" type="date" value="${localDate(at(12, 0, 5))}"></div></div>
+<div class="two"><div><label for="nr">Цена, ₸</label>${minp('nr', '', '135 000')}</div><div><label for="nd">Срок</label><input id="nd" type="date" value="${localDate(at(12, 0, 5))}"></div></div>
 <button class="btn" data-a="mkorder">Создать заказ</button>`;
   }
   if (k === 'assign') { const sew = D.profiles.filter(p => p.role === 'sew' && p.active); h = `<h3>Начало работы</h3><p class="mute sm">Выберите швею — она получит уведомление</p>${sew.map(p => `<button class="emp" data-a="assign" data-v="${p.id}"><span class="av" style="background:${colOf(p.full_name)}">${ini(p.full_name)}</span><span class="grow"><b>${esc(p.full_name)}</b><br><span class="mute sm">в работе: ${D.orders.filter(o => o.sewer_id === p.id && !['done', 'cancel', 'issue'].includes(o.status)).length}</span></span></button>`).join('') || '<div class="empty">Нет активных швей. Руководитель должен назначить роль «Швея» в разделе «Команда».</div>'}`; }
@@ -520,8 +523,29 @@ function sheet() {
   if (k === 'emp') { const p = prof(arg); h = `<h3>${esc(p.full_name)}</h3><p class="mute sm">${esc(p.phone || '')}</p><label>Роль</label><div class="chips" style="flex-wrap:wrap">${['sales', 'sew', 'admin'].map(r => `<button class="${p.role === r ? 'on' : ''}" data-a="setrole" data-v="${p.id}:${r}">${ROLE[r]}</button>`).join('')}</div>${p.id !== D.me.id ? `<button class="btn ghost" data-a="toggleact" data-v="${p.id}" style="${p.active ? 'color:var(--bad)' : ''}">${p.active ? 'Отключить доступ' : 'Вернуть доступ'}</button>` : ''}<div class="sec">Отметки за месяц</div><div id="empatt" class="card sm"><div class="spin" style="margin:10px auto"></div></div>`; setTimeout(() => loadEmpAtt(p.id), 0); }
   if (k === 'rotate') h = `<h3>Создать новый QR-код?</h3><p class="mute">Старый код у входа перестанет работать. Нужно будет распечатать и повесить новый.</p><button class="btn warn" data-a="rotate">Создать новый код</button>`;
   if (['fset', 'fexp', 'fcost'].includes(k)) h = finSheet(k, arg);
+  if (k === 'edit') h = editSheet(arg);
   if (k === 'big') h = `<img class="big" src="${esc(ui.big)}" alt="Фото">`;
   return `<div class="ov" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div>${h}<button class="btn ghost" data-a="close">${k === 'big' ? 'Закрыть' : 'Отмена'}</button></div></div>`;
+}
+function editSheet(id) {
+  const o = ord(id); if (!o) return '';
+  const is360 = /^360/.test(o.kit || ''), base = (o.kit || '').replace(/^360°\s*·\s*/, '');
+  const kits = OPT.kit.includes(base) || !base ? OPT.kit : [base, ...OPT.kit];
+  const opt = (arr, cur) => arr.map(([v, l]) => `<option value="${esc(v)}"${v === (cur || '') ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  const mgrs = D.profiles.filter(p => ['sales', 'admin'].includes(p.role)).map(p => [p.id, p.full_name]);
+  const sews = [['', '— не назначена —'], ...D.profiles.filter(p => p.role === 'sew').map(p => [p.id, p.full_name])];
+  return `<h3>Редактировать ${esc(o.code)}</h3>
+<div class="two"><div><label for="en">Клиент</label><input id="en" value="${esc(o.client_name)}"></div><div><label for="eph">Телефон</label><input id="eph" type="tel" inputmode="tel" value="${esc(o.client_phone)}"></div></div>
+<label for="ec">Марка и модель</label><input id="ec" list="pl" value="${esc(o.car)}">${patList()}
+<div class="two"><div><label for="et">Тип</label>${sel('et', OPT.type, is360 ? '360° с бортами' : 'Классика')}</div><div><label for="eq">Комплектов</label><input id="eq" type="number" inputmode="numeric" min="1" value="${o.qty}"></div></div>
+<label for="ek">Комплект</label>${sel('ek', kits, base)}
+<label for="em">Материал</label><textarea id="em" style="min-height:64px">${esc(o.material)}</textarea>
+<div class="two"><div><label for="ep">Цена, ₸</label>${minp('ep', o.price, '135 000')}</div><div><label for="ed">Срок</label><input id="ed" type="date" value="${esc(o.due_date || '')}"></div></div>
+<div class="two"><div><label for="emg">Менеджер</label><select id="emg">${opt(mgrs, o.manager_id)}</select></div><div><label for="esw">Швея</label><select id="esw">${opt(sews, o.sewer_id)}</select></div></div>
+<label for="est">Статус</label><select id="est">${opt(Object.entries(ST).map(([k, v]) => [k, v[0]]), o.status)}</select>
+<label for="enote">Комментарий</label><input id="enote" value="${esc(o.note)}">
+<p class="mute sm">При смене статуса швея и менеджер получат уведомления, как обычно.</p>
+<button class="btn" data-a="editsave" data-v="${o.id}">Сохранить изменения</button>`;
 }
 const patList = () => `<datalist id="pl">${D.patterns.map(x => `<option value="${esc(x.car)}">`).join('')}</datalist>`;
 async function loadEmpAtt(id) {
@@ -601,18 +625,18 @@ function finSheet(k, arg) {
   if (k === 'fset') {
     const staff = D.profiles.filter(p => p.active && ['sales', 'sew', 'admin'].includes(p.role));
     const num = (id, v, step = 'any') => `<input id="${id}" type="number" inputmode="decimal" step="${step}" value="${v ?? ''}">`;
-    return `<h3>Настройки финансов</h3><div class="sec" style="margin-top:4px">Цены материалов</div><div class="two"><div><label for="f_pp">Ворс, ₸ за м²</label>${num('f_pp', S.pile_price)}</div><div><label for="f_np">Наппа, ₸ за метр</label>${num('f_np', S.nappa_price)}</div></div>
+    return `<h3>Настройки финансов</h3><div class="sec" style="margin-top:4px">Цены материалов</div><div class="two"><div><label for="f_pp">Ворс, ₸ за м²</label>${minp('f_pp', S.pile_price)}</div><div><label for="f_np">Наппа, ₸ за метр</label>${minp('f_np', S.nappa_price)}</div></div>
 <div class="sec">Нормы расхода на 1 комплект</div><div class="mute sm" style="margin:0 4px 6px">ворс, м² · наппа, м</div>${OPT.kit.map((kk, i) => `<div class="row" style="margin-bottom:6px"><span class="grow sm">${esc(kk)}</span><input id="f_kp${i}" type="number" inputmode="decimal" step="any" value="${S.norms[kk].pile}" style="width:80px;min-height:40px" aria-label="Ворс для ${esc(kk)}"><input id="f_kn${i}" type="number" inputmode="decimal" step="any" value="${S.norms[kk].nappa}" style="width:80px;min-height:40px" aria-label="Наппа для ${esc(kk)}"></div>`).join('')}
 <div class="two"><div><label for="f_k3p">360°: ворс ×</label>${num('f_k3p', S.k360_pile)}</div><div><label for="f_k3n">360°: наппа ×</label>${num('f_k3n', S.k360_nappa)}</div></div>
-<div class="sec">Зарплата</div><div class="two"><div><label for="f_sr">Швее за комплект, ₸</label>${num('f_sr', S.sew_rate)}</div><div><label for="f_sr3">За комплект 360°, ₸</label>${num('f_sr3', S.sew_rate360)}</div></div><label for="f_sp">Менеджеру, % от суммы заказа</label>${num('f_sp', S.sales_pct)}
-<div class="sec">Оклады в месяц</div>${staff.map(p => `<div class="row" style="margin-bottom:6px"><span class="grow sm">${esc(p.full_name)}<br><span class="mute">${ROLE[p.role]}</span></span><input id="f_fx_${p.id}" type="number" inputmode="numeric" value="${S.fixed[p.id] || ''}" placeholder="0" style="width:120px;min-height:40px" aria-label="Оклад ${esc(p.full_name)}"></div>`).join('')}
+<div class="sec">Зарплата</div><div class="two"><div><label for="f_sr">Швее за комплект, ₸</label>${minp('f_sr', S.sew_rate)}</div><div><label for="f_sr3">За комплект 360°, ₸</label>${minp('f_sr3', S.sew_rate360)}</div></div><label for="f_sp">Менеджеру, % от суммы заказа</label>${num('f_sp', S.sales_pct)}
+<div class="sec">Оклады в месяц</div>${staff.map(p => `<div class="row" style="margin-bottom:6px"><span class="grow sm">${esc(p.full_name)}<br><span class="mute">${ROLE[p.role]}</span></span><input id="f_fx_${p.id}" type="text" inputmode="numeric" data-money value="${fmtNum(S.fixed[p.id] || '')}" placeholder="0" style="width:130px;min-height:40px" aria-label="Оклад ${esc(p.full_name)}"></div>`).join('')}
 <button class="btn" data-a="fsave">Сохранить</button>`;
   }
-  if (k === 'fexp') return `<h3>Новый расход</h3><label for="e_c">Статья</label>${sel('e_c', EXP_CAT)}<label for="e_a">Сумма, ₸</label><input id="e_a" type="number" inputmode="numeric"><label for="e_d">Дата</label><input id="e_d" type="date" value="${(ui.fm || ymNow()) === ymNow() ? localDate() : (ui.fm + '-01')}"><label for="e_n">Комментарий</label><input id="e_n" placeholder="Напр.: аренда цеха за декабрь"><p class="mute sm">Закуп ворса и наппы сюда не вносите — их расход уже считается по заказам.</p><button class="btn" data-a="fexpadd">Добавить</button>`;
+  if (k === 'fexp') return `<h3>Новый расход</h3><label for="e_c">Статья</label>${sel('e_c', EXP_CAT)}<label for="e_a">Сумма, ₸</label>${minp('e_a', '')}<label for="e_d">Дата</label><input id="e_d" type="date" value="${(ui.fm || ymNow()) === ymNow() ? localDate() : (ui.fm + '-01')}"><label for="e_n">Комментарий</label><input id="e_n" placeholder="Напр.: аренда цеха за декабрь"><p class="mute sm">Закуп ворса и наппы сюда не вносите — их расход уже считается по заказам.</p><button class="btn" data-a="fexpadd">Добавить</button>`;
   if (k === 'fcost') {
     const o = ord(arg); if (!o) return '';
     const r = calcOrder(o, S), c = F.costs.find(x => x.order_id === o.id) || {};
-    return `<h3>${esc(o.code)} · ${esc(o.car)}</h3><p class="mute sm">${esc(o.kit)} · ${o.qty} компл. · ${esc(o.material)}</p><label for="c_pr">Цена заказа, ₸</label><input id="c_pr" type="number" inputmode="numeric" value="${o.price ?? ''}">
+    return `<h3>${esc(o.code)} · ${esc(o.car)}</h3><p class="mute sm">${esc(o.kit)} · ${o.qty} компл. · ${esc(o.material)}</p><label for="c_pr">Цена заказа, ₸</label>${minp('c_pr', o.price)}
 <div class="two"><div><label for="c_p">Ворс факт, м²</label><input id="c_p" type="number" inputmode="decimal" step="any" value="${c.pile_m2 ?? ''}" placeholder="норма ${+r.pileN.toFixed(2)}"></div><div><label for="c_n">Наппа факт, м</label><input id="c_n" type="number" inputmode="decimal" step="any" value="${c.nappa_m ?? ''}" placeholder="норма ${+r.nappaN.toFixed(1)}"></div></div>
 <p class="mute sm">Оставьте пустым, чтобы считать по норме.</p><div class="card sm" style="margin-top:8px">Материалы ${money(r.pileCost + r.nappaCost)} · швее ${money(r.sew)} · менеджеру ${money(r.sales)}<br><b style="color:${r.profit >= 0 ? 'var(--ok)' : 'var(--bad)'}">Прибыль ${money(r.profit)}</b></div><button class="btn" data-a="fcostsave" data-v="${o.id}">Сохранить</button>`;
   }
@@ -623,20 +647,21 @@ async function finAct(a, v) {
   if (a === 'fsave') {
     const n = id => { const x = val(id); return x === '' ? 0 : +x; };
     const norms = {}; OPT.kit.forEach((kk, i) => norms[kk] = { pile: n('f_kp' + i), nappa: n('f_kn' + i) });
-    const fixed = {}; D.profiles.forEach(p => { const x = val('f_fx_' + p.id); if (x !== '' && +x > 0) fixed[p.id] = +x; });
-    const s = { pile_price: n('f_pp'), nappa_price: n('f_np'), k360_pile: n('f_k3p') || 1, k360_nappa: n('f_k3n') || 1, sew_rate: n('f_sr'), sew_rate360: n('f_sr3'), sales_pct: n('f_sp'), norms, fixed };
+    const fixed = {}; D.profiles.forEach(p => { const x = money2num(val('f_fx_' + p.id)); if (x > 0) fixed[p.id] = x; });
+    const m = id => money2num(val(id)) || 0;
+    const s = { pile_price: m('f_pp'), nappa_price: m('f_np'), k360_pile: n('f_k3p') || 1, k360_nappa: n('f_k3n') || 1, sew_rate: m('f_sr'), sew_rate360: m('f_sr3'), sales_pct: n('f_sp'), norms, fixed };
     await q(sb.from('fin_settings').upsert({ k: 'main', v: s, updated_at: new Date().toISOString() }));
     F.set = s; ui.sheet = null; toast('Настройки сохранены'); return true;
   }
   if (a === 'fexpadd') {
-    const amount = +val('e_a'); if (!(amount > 0)) { toast('Укажите сумму', 1); return true; }
+    const amount = money2num(val('e_a')) || 0; if (!(amount > 0)) { toast('Укажите сумму', 1); return true; }
     await q(sb.from('expenses').insert({ category: val('e_c'), amount, spent_on: val('e_d') || localDate(), note: val('e_n') }));
     ui.sheet = null; F.loaded = null; toast('Расход добавлен'); return true;
   }
   if (a === 'fexpdel') { await q(sb.from('expenses').delete().eq('id', v)); F.loaded = null; toast('Расход удалён'); return true; }
   if (a === 'fcostsave') {
     const id = +v, numOrNull = x => x === '' ? null : +x;
-    const price = numOrNull(val('c_pr'));
+    const price = money2num(val('c_pr'));
     if (price !== (ord(id).price == null ? null : +ord(id).price)) await q(sb.from('orders').update({ price }).eq('id', id));
     await q(sb.from('order_costs').upsert({ order_id: id, pile_m2: numOrNull(val('c_p')), nappa_m: numOrNull(val('c_n')), updated_at: new Date().toISOString() }));
     await loaders.orders(); F.loaded = null; ui.sheet = null; toast('Сохранено'); return true;
@@ -745,13 +770,27 @@ async function act(a, v, el, ev) {
       const row = {
         car, kit: (val('nt') === 'Классика' ? '' : '360° · ') + val('nk'), qty: Math.max(1, +val('nq') || 1),
         material: `Ворс ${val('ne')} ${val('nw')} · кант ${val('nb')} · основа ${val('nbs')}${x !== '—' ? ' · ' + x : ''}`,
-        price: val('nr') ? +val('nr') : null, due_date: val('nd') || null, pattern_id: L ? L.id : null,
+        price: money2num(val('nr')), due_date: val('nd') || null, pattern_id: L ? L.id : null,
         manager_id: D.me.id, lead_id: l ? l.id : null, client_name: l ? l.name : val('nc'), client_phone: l ? l.phone : val('ncp')
       };
       const r = await q(sb.from('orders').insert(row).select().single());
       if (l && l.stage !== 'deal') await q(sb.from('leads').update({ stage: 'deal' }).eq('id', l.id));
       ui.sheet = null; await Promise.all([loaders.orders(), loaders.leads()]); toast('Заказ <b>' + esc(r.code) + '</b> создан');
       return act('order', String(r.id));
+    }
+    case 'editsave': {
+      if (role() !== 'admin') return;
+      const o2 = ord(v), car = val('ec'); if (!car) return toast('Укажите марку и модель', 1);
+      const st = val('est');
+      if (st === 'start' && !val('esw')) return toast('Для «Начало работы» выберите швею', 1);
+      const row = {
+        client_name: val('en'), client_phone: val('eph'), car, kit: (val('et') === 'Классика' ? '' : '360° · ') + val('ek'),
+        qty: Math.max(1, parseInt(val('eq')) || 1), material: val('em'), price: money2num(val('ep')), due_date: val('ed') || null,
+        manager_id: val('emg') || null, sewer_id: val('esw') || null, status: st, note: val('enote')
+      };
+      if (car !== o2.car) { const L = D.patterns.find(p => p.car.toLowerCase() === car.toLowerCase()); row.pattern_id = L ? L.id : null; }
+      await q(sb.from('orders').update(row).eq('id', o2.id));
+      ui.sheet = null; F.loaded = null; await Promise.all([loaders.orders(), loadOrderExtra(o2.id)]); toast('Заказ <b>' + esc(o2.code) + '</b> сохранён'); break;
     }
     case 'assign': ui.sheet = null; await setStatus(o, 'start', { sewer_id: v }); break;
     case 'st': await setStatus(o, v, el.dataset.p ? { pattern_id: +el.dataset.p } : {}); break;
@@ -818,6 +857,7 @@ document.addEventListener('submit', async e => {
   }
 });
 document.addEventListener('input', e => {
+  if (e.target.dataset && 'money' in e.target.dataset) { const n = money2num(e.target.value); e.target.value = n == null ? '' : n.toLocaleString('ru'); }
   if (e.target.id === 'lq') { ui.q = e.target.value; document.getElementById('ll').innerHTML = lekList(); }
   if (e.target.id === 'lsq') { ui.q = e.target.value; clearTimeout(ui.qt); ui.qt = setTimeout(render, 250); }
 });
