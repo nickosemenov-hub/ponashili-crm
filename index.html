@@ -30,7 +30,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .dot{position:absolute;top:4px;right:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--sun);color:#14130f;font-size:11px;font-weight:800;display:grid;place-items:center}
 main{flex:1;overflow-y:auto;padding:14px 14px 28px;-webkit-overflow-scrolling:touch}
 .tabs{flex:none;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:700;color:var(--mute);padding:6px 0;border-radius:12px;min-height:52px;position:relative}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:700;color:var(--mute);padding:6px 0;border-radius:12px;min-height:52px;position:relative}
 .tabs button.on{color:var(--sun);background:var(--chip)}
 .tabs svg{width:24px;height:24px}
 .tabs .dot{top:2px;right:calc(50% - 24px)}
@@ -152,6 +152,7 @@ const ic = {
   team: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.5-5 6.5-5s5.7 1.5 6.5 5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.2 2.3 3.5 5"/></svg>',
   back: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>',
   send: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg>',
+  coin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 8h4.5a2.5 2.5 0 0 1 0 5H9V8zM9 13h5M8 16h6"/></svg>',
   plus: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
 };
 const LOGO = '<svg viewBox="0 0 150 150" width="150" height="150"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f9a5f"/><stop offset=".55" stop-color="#2f6b3c"/><stop offset="1" stop-color="#1b3f24"/></linearGradient></defs><text x="75" y="88" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="74" fill="url(#lg)">P</text><text x="75" y="112" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="17" fill="#e9e6dc">PONASHILI</text><text x="75" y="124" text-anchor="middle" font-family="Manrope,sans-serif" font-weight="700" font-size="5.6" fill="#8fbf98" letter-spacing="1.6">PREMIUM AUTO FLOOR MATS</text></svg>';
@@ -279,7 +280,7 @@ const top = (t, back, extra = '') => `<header class="top">${back ? `<button clas
 const TABS = {
   sales: [['leads', 'Лиды', ic.chat], ['orders', 'Заказы', ic.box], ['fu', 'Дожим', ic.clock], ['lek', 'Лекала', ic.pat], ['me', 'Профиль', ic.user]],
   sew: [['tasks', 'Задачи', ic.needle], ['lek', 'Лекала', ic.pat], ['me', 'Профиль', ic.user]],
-  admin: [['board', 'Заказы', ic.box], ['leads', 'Лиды', ic.chat], ['team', 'Команда', ic.team], ['lek', 'Лекала', ic.pat], ['me', 'Профиль', ic.user]]
+  admin: [['board', 'Заказы', ic.box], ['leads', 'Лиды', ic.chat], ['fin', 'Финансы', ic.coin], ['team', 'Команда', ic.team], ['lek', 'Лекала', ic.pat], ['me', 'Профиль', ic.user]]
 };
 const defTab = () => ({ sales: 'leads', sew: 'tasks', admin: 'board' })[role()];
 function tabbar() {
@@ -518,6 +519,7 @@ function sheet() {
   if (k === 'lek' || k === 'lekfor') { const o = k === 'lekfor' ? ord(ui.id) : null; h = `<h3>Новое лекало</h3><label for="kn">Марка и модель</label><input id="kn" value="${o ? esc(o.car) : ''}" placeholder="Toyota Camry 70"><label for="ky">Годы выпуска / кузов</label><input id="ky" placeholder="2017–2024"><label for="kt">Примечание</label><input id="kt" placeholder="Подпятник, крепления, 3-й ряд…"><label for="kf">Фото лекала</label><input type="file" id="kf" accept="image/*"><button class="btn" data-a="addlek" data-v="${k}" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Сохраняю…' : 'Сохранить в базу'}</button>`; }
   if (k === 'emp') { const p = prof(arg); h = `<h3>${esc(p.full_name)}</h3><p class="mute sm">${esc(p.phone || '')}</p><label>Роль</label><div class="chips" style="flex-wrap:wrap">${['sales', 'sew', 'admin'].map(r => `<button class="${p.role === r ? 'on' : ''}" data-a="setrole" data-v="${p.id}:${r}">${ROLE[r]}</button>`).join('')}</div>${p.id !== D.me.id ? `<button class="btn ghost" data-a="toggleact" data-v="${p.id}" style="${p.active ? 'color:var(--bad)' : ''}">${p.active ? 'Отключить доступ' : 'Вернуть доступ'}</button>` : ''}<div class="sec">Отметки за месяц</div><div id="empatt" class="card sm"><div class="spin" style="margin:10px auto"></div></div>`; setTimeout(() => loadEmpAtt(p.id), 0); }
   if (k === 'rotate') h = `<h3>Создать новый QR-код?</h3><p class="mute">Старый код у входа перестанет работать. Нужно будет распечатать и повесить новый.</p><button class="btn warn" data-a="rotate">Создать новый код</button>`;
+  if (['fset', 'fexp', 'fcost'].includes(k)) h = finSheet(k, arg);
   if (k === 'big') h = `<img class="big" src="${esc(ui.big)}" alt="Фото">`;
   return `<div class="ov" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div>${h}<button class="btn ghost" data-a="close">${k === 'big' ? 'Закрыть' : 'Отмена'}</button></div></div>`;
 }
@@ -526,9 +528,125 @@ async function loadEmpAtt(id) {
   try { const r = await q(sb.from('attendance').select('*').eq('employee_id', id).order('work_date', { ascending: false }).limit(31)); const el = document.getElementById('empatt'); if (el) el.innerHTML = r.map(h => { const m = new Date(h.checked_at).getHours() * 60 + new Date(h.checked_at).getMinutes(); return `<div class="row" style="padding:3px 0"><span class="grow">${new Date(h.work_date + 'T12:00').toLocaleDateString('ru', { weekday: 'short', day: 'numeric', month: 'short' })}</span><b style="${m > WORK_START ? 'color:var(--warn)' : ''}">${tm(h.checked_at)}</b></div>`; }).join('') || '<span class="mute">Отметок нет</span>'; } catch (e) { fail(e); }
 }
 
+/* ================= финансы (только руководитель) ================= */
+const FIN_DEF = {
+  pile_price: 0, nappa_price: 0, sales_pct: 5, sew_rate: 3000, sew_rate360: 4500, k360_pile: 1.3, k360_nappa: 1.5,
+  norms: {
+    'Салон': { pile: 2.2, nappa: 14 }, 'Салон + багажник': { pile: 3.2, nappa: 19 }, 'Салон + подпятник': { pile: 2.2, nappa: 14 },
+    'Салон + багажник + подпятник': { pile: 3.2, nappa: 19 }, '3 ряда + багажник': { pile: 4.4, nappa: 26 }, 'Только багажник': { pile: 1.0, nappa: 5 }
+  },
+  fixed: {}
+};
+const EXP_CAT = ['Аренда', 'Коммунальные', 'Реклама', 'Доставка', 'Оборудование', 'Налоги', 'Прочее'];
+const F = { set: null, costs: [], exp: [], loaded: null };
+const money = x => Math.round(x || 0).toLocaleString('ru') + ' ₸';
+const ymNow = () => localDate().slice(0, 7);
+const ymShift = (ym, d) => { const [y, m] = ym.split('-').map(Number); const t = new Date(y, m - 1 + d, 1); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); };
+const ymLabel = ym => { const [y, m] = ym.split('-').map(Number); const s = new Date(y, m - 1, 1).toLocaleDateString('ru', { month: 'long', year: 'numeric' }).replace(' г.', ''); return s[0].toUpperCase() + s.slice(1); };
+const finSet = () => { const s = F.set || {}; return { ...FIN_DEF, ...s, norms: { ...FIN_DEF.norms, ...(s.norms || {}) }, fixed: { ...(s.fixed || {}) } }; };
+async function loadFin() {
+  const ym = ui.fm || ymNow(), from = ym + '-01', to = ymShift(ym, 1) + '-01';
+  const [s, c, e] = await Promise.all([
+    q(sb.from('fin_settings').select('*').eq('k', 'main').maybeSingle()),
+    q(sb.from('order_costs').select('*')),
+    q(sb.from('expenses').select('*').gte('spent_on', from).lt('spent_on', to).order('spent_on', { ascending: false }))]);
+  F.set = s ? s.v : null; F.costs = c; F.exp = e; F.loaded = ym;
+}
+function calcOrder(o, S) {
+  const is360 = /^360/.test(o.kit || ''), base = (o.kit || '').replace(/^360°\s*·\s*/, '');
+  const n = S.norms[base] || S.norms['Салон'], c = F.costs.find(x => x.order_id === o.id) || {}, qty = o.qty || 1;
+  const pileN = n.pile * (is360 ? S.k360_pile : 1) * qty, nappaN = n.nappa * (is360 ? S.k360_nappa : 1) * qty;
+  const pile = c.pile_m2 ?? pileN, nappa = c.nappa_m ?? nappaN;
+  const pileCost = pile * S.pile_price, nappaCost = nappa * S.nappa_price;
+  const sew = qty * (is360 ? S.sew_rate360 : S.sew_rate), sales = (+o.price || 0) * S.sales_pct / 100;
+  return { pile, nappa, pileN, nappaN, fact: c.pile_m2 != null || c.nappa_m != null, pileCost, nappaCost, sew, sales, profit: (+o.price || 0) - pileCost - nappaCost - sew - sales };
+}
+function finMonth(ym) {
+  const S = finSet();
+  const done = D.orders.filter(o => o.status === 'done' && localDate(new Date(o.done_at || o.updated_at)).slice(0, 7) === ym);
+  const rows = done.map(o => ({ o, ...calcOrder(o, S) }));
+  const sum = k => rows.reduce((s, r) => s + r[k], 0);
+  const income = rows.reduce((s, r) => s + (+r.o.price || 0), 0);
+  const staff = D.profiles.filter(p => p.active && ['sales', 'sew', 'admin'].includes(p.role));
+  const pay = staff.map(p => {
+    const fixed = +S.fixed[p.id] || 0;
+    const sewR = rows.filter(r => r.o.sewer_id === p.id), salR = rows.filter(r => r.o.manager_id === p.id);
+    const kits = sewR.reduce((s, r) => s + (r.o.qty || 1), 0), sewSum = sewR.reduce((s, r) => s + r.sew, 0), salSum = salR.reduce((s, r) => s + r.sales, 0);
+    return { p, fixed, kits, sewSum, salN: salR.length, salSum, total: fixed + sewSum + salSum };
+  }).filter(x => x.total > 0 || x.fixed > 0);
+  const payroll = pay.reduce((s, x) => s + x.total, 0), other = F.exp.reduce((s, e) => s + (+e.amount || 0), 0);
+  const pileC = sum('pileCost'), nappaC = sum('nappaCost');
+  const pipe = D.orders.filter(o => !['done', 'cancel'].includes(o.status));
+  return { S, rows, income, pileC, nappaC, pay, payroll, other, left: income - pileC - nappaC - payroll - other, noPrice: rows.filter(r => !(+r.o.price)), pipeSum: pipe.reduce((s, o) => s + (+o.price || 0), 0), pipeN: pipe.length };
+}
+function vFin() {
+  const ym = ui.fm || (ui.fm = ymNow());
+  if (F.loaded !== ym) { loadFin().then(render).catch(fail); return top('Финансы') + '<main><div class="spin"></div></main>' + tabbar(); }
+  const M = finMonth(ym), S = M.S, base = Math.max(M.income, 1);
+  const bars = [['Доход', M.income, 'var(--ok)'], ['Ворс', M.pileC, '#8a7340'], ['Наппа', M.nappaC, '#6b5a2e'], ['Зарплаты', M.payroll, '#6fa8dc'], ['Прочие расходы', M.other, '#b48cdc'], ['Осталось компании', Math.max(M.left, 0), 'var(--sun)']];
+  return top('Финансы', 0, `<button class="ib" data-a="sheet" data-v="fset" aria-label="Настройки финансов">⚙</button>`) + `<main>
+<div class="row" style="margin-bottom:10px"><button class="ib" data-a="fm" data-v="-1" aria-label="Прошлый месяц">‹</button><b class="grow" style="text-align:center;font-size:17px">${ymLabel(ym)}</b><button class="ib" data-a="fm" data-v="1" aria-label="Следующий месяц" ${ym >= ymNow() ? 'disabled style="opacity:.3"' : ''}>›</button></div>
+${!S.pile_price || !S.nappa_price ? `<button class="card" data-a="sheet" data-v="fset" style="width:100%;text-align:left;border:2px dashed var(--warn)"><b style="color:var(--warn)">Укажите цены ворса и наппы</b><div class="mute sm">Без них расход материалов считается как 0 ₸. Нормы расхода и ставки — примерные, проверьте их.</div></button>` : ''}
+<div class="card" style="background:${M.left >= 0 ? 'linear-gradient(160deg,#1d3a25,#161914)' : 'linear-gradient(160deg,#3a1d1d,#161914)'}"><div class="mute sm">Осталось компании</div><div style="font-size:34px;font-weight:800;color:${M.left >= 0 ? 'var(--sun)' : 'var(--bad)'}">${money(M.left)}</div><div class="mute sm">${M.income ? 'Рентабельность ' + Math.round(M.left / M.income * 100) + '% · ' : ''}${M.rows.length} заказ(ов) выдано</div>
+<div style="margin-top:12px">${bars.map(([l, v, c]) => `<div style="margin:7px 0"><div class="row sm"><span class="grow">${l}</span><b>${money(v)}</b></div><div style="height:8px;border-radius:4px;background:#0f110e;margin-top:3px"><div style="height:100%;width:${Math.min(100, v / base * 100)}%;background:${c};border-radius:4px"></div></div></div>`).join('')}</div></div>
+<div class="kp"><div><b>${money(M.rows.length ? M.income / M.rows.length : 0).replace(' ₸', '')}</b><span>средний чек, ₸</span></div><div><b>${M.pipeN}</b><span>заказов в работе</span></div><div><b>${money(M.pipeSum).replace(' ₸', '')}</b><span>ожидается, ₸</span></div></div>
+${M.noPrice.length ? `<div class="card" style="border-color:var(--warn)"><b style="color:var(--warn)">Без цены: ${M.noPrice.length}</b><div class="mute sm">${M.noPrice.map(r => esc(r.o.code)).join(', ')} — нажмите на заказ ниже и укажите цену</div></div>` : ''}
+<div class="sec">Зарплаты за месяц · ${money(M.payroll)}</div>${M.pay.map(x => `<div class="card row"><span class="av" style="background:${colOf(x.p.full_name)}">${ini(x.p.full_name)}</span><div class="grow"><b>${esc(x.p.full_name)}</b><div class="mute sm">${[x.fixed ? 'оклад ' + money(x.fixed) : '', x.kits ? x.kits + ' компл. × ставка = ' + money(x.sewSum) : '', x.salN ? x.salN + ' продаж × ' + S.sales_pct + '% = ' + money(x.salSum) : ''].filter(Boolean).join(' · ')}</div></div><b>${money(x.total)}</b></div>`).join('') || '<div class="empty" style="padding:16px">Нет начислений за этот месяц</div>'}
+<div class="sec row"><span class="grow">Прочие расходы · ${money(M.other)}</span><button class="pill" data-a="sheet" data-v="fexp" style="min-height:32px">+ Расход</button></div>${F.exp.map(e => `<div class="card row" style="padding:10px 14px"><div class="grow"><b>${esc(e.category)}</b><div class="mute sm">${fday(e.spent_on)}${e.note ? ' · ' + esc(e.note) : ''}</div></div><b>${money(e.amount)}</b><button class="ib" data-a="fexpdel" data-v="${e.id}" aria-label="Удалить расход" style="width:36px;height:36px;color:var(--bad)">×</button></div>`).join('') || '<div class="mute sm" style="margin:0 4px">Аренда, коммунальные, реклама и т. п.</div>'}
+<div class="sec">Выданные заказы</div>${M.rows.map(r => `<button class="card" data-a="sheet" data-v="fcost:${r.o.id}" style="display:block;width:100%;text-align:left;padding:12px 14px"><div class="row"><b>${esc(r.o.code)}</b><span class="grow mute sm">${esc(r.o.car)}</span><b>${+r.o.price ? money(r.o.price) : '<span style="color:var(--warn)">нет цены</span>'}</b></div><div class="mute sm" style="margin-top:4px">ворс ${+r.pile.toFixed(2)} м² · наппа ${+r.nappa.toFixed(1)} м${r.fact ? ' (факт)' : ''} · материалы ${money(r.pileCost + r.nappaCost)} · ЗП ${money(r.sew + r.sales)}</div><div class="sm" style="margin-top:2px;font-weight:800;color:${r.profit >= 0 ? 'var(--ok)' : 'var(--bad)'}">Прибыль ${money(r.profit)}</div></button>`).join('') || '<div class="empty" style="padding:16px">В этом месяце заказы ещё не выдавались</div>'}
+<p class="mute sm" style="margin:14px 4px">Доход считается по заказам со статусом «Выдан» в выбранном месяце. Расход ворса и наппы — по нормам из настроек (⚙) или по факту, если его указать в заказе.</p></main>` + tabbar();
+}
+function finSheet(k, arg) {
+  const S = finSet();
+  if (k === 'fset') {
+    const staff = D.profiles.filter(p => p.active && ['sales', 'sew', 'admin'].includes(p.role));
+    const num = (id, v, step = 'any') => `<input id="${id}" type="number" inputmode="decimal" step="${step}" value="${v ?? ''}">`;
+    return `<h3>Настройки финансов</h3><div class="sec" style="margin-top:4px">Цены материалов</div><div class="two"><div><label for="f_pp">Ворс, ₸ за м²</label>${num('f_pp', S.pile_price)}</div><div><label for="f_np">Наппа, ₸ за метр</label>${num('f_np', S.nappa_price)}</div></div>
+<div class="sec">Нормы расхода на 1 комплект</div><div class="mute sm" style="margin:0 4px 6px">ворс, м² · наппа, м</div>${OPT.kit.map((kk, i) => `<div class="row" style="margin-bottom:6px"><span class="grow sm">${esc(kk)}</span><input id="f_kp${i}" type="number" inputmode="decimal" step="any" value="${S.norms[kk].pile}" style="width:80px;min-height:40px" aria-label="Ворс для ${esc(kk)}"><input id="f_kn${i}" type="number" inputmode="decimal" step="any" value="${S.norms[kk].nappa}" style="width:80px;min-height:40px" aria-label="Наппа для ${esc(kk)}"></div>`).join('')}
+<div class="two"><div><label for="f_k3p">360°: ворс ×</label>${num('f_k3p', S.k360_pile)}</div><div><label for="f_k3n">360°: наппа ×</label>${num('f_k3n', S.k360_nappa)}</div></div>
+<div class="sec">Зарплата</div><div class="two"><div><label for="f_sr">Швее за комплект, ₸</label>${num('f_sr', S.sew_rate)}</div><div><label for="f_sr3">За комплект 360°, ₸</label>${num('f_sr3', S.sew_rate360)}</div></div><label for="f_sp">Менеджеру, % от суммы заказа</label>${num('f_sp', S.sales_pct)}
+<div class="sec">Оклады в месяц</div>${staff.map(p => `<div class="row" style="margin-bottom:6px"><span class="grow sm">${esc(p.full_name)}<br><span class="mute">${ROLE[p.role]}</span></span><input id="f_fx_${p.id}" type="number" inputmode="numeric" value="${S.fixed[p.id] || ''}" placeholder="0" style="width:120px;min-height:40px" aria-label="Оклад ${esc(p.full_name)}"></div>`).join('')}
+<button class="btn" data-a="fsave">Сохранить</button>`;
+  }
+  if (k === 'fexp') return `<h3>Новый расход</h3><label for="e_c">Статья</label>${sel('e_c', EXP_CAT)}<label for="e_a">Сумма, ₸</label><input id="e_a" type="number" inputmode="numeric"><label for="e_d">Дата</label><input id="e_d" type="date" value="${(ui.fm || ymNow()) === ymNow() ? localDate() : (ui.fm + '-01')}"><label for="e_n">Комментарий</label><input id="e_n" placeholder="Напр.: аренда цеха за декабрь"><p class="mute sm">Закуп ворса и наппы сюда не вносите — их расход уже считается по заказам.</p><button class="btn" data-a="fexpadd">Добавить</button>`;
+  if (k === 'fcost') {
+    const o = ord(arg); if (!o) return '';
+    const r = calcOrder(o, S), c = F.costs.find(x => x.order_id === o.id) || {};
+    return `<h3>${esc(o.code)} · ${esc(o.car)}</h3><p class="mute sm">${esc(o.kit)} · ${o.qty} компл. · ${esc(o.material)}</p><label for="c_pr">Цена заказа, ₸</label><input id="c_pr" type="number" inputmode="numeric" value="${o.price ?? ''}">
+<div class="two"><div><label for="c_p">Ворс факт, м²</label><input id="c_p" type="number" inputmode="decimal" step="any" value="${c.pile_m2 ?? ''}" placeholder="норма ${+r.pileN.toFixed(2)}"></div><div><label for="c_n">Наппа факт, м</label><input id="c_n" type="number" inputmode="decimal" step="any" value="${c.nappa_m ?? ''}" placeholder="норма ${+r.nappaN.toFixed(1)}"></div></div>
+<p class="mute sm">Оставьте пустым, чтобы считать по норме.</p><div class="card sm" style="margin-top:8px">Материалы ${money(r.pileCost + r.nappaCost)} · швее ${money(r.sew)} · менеджеру ${money(r.sales)}<br><b style="color:${r.profit >= 0 ? 'var(--ok)' : 'var(--bad)'}">Прибыль ${money(r.profit)}</b></div><button class="btn" data-a="fcostsave" data-v="${o.id}">Сохранить</button>`;
+  }
+  return '';
+}
+async function finAct(a, v) {
+  if (a === 'fm') { ui.fm = ymShift(ui.fm || ymNow(), +v); return true; }
+  if (a === 'fsave') {
+    const n = id => { const x = val(id); return x === '' ? 0 : +x; };
+    const norms = {}; OPT.kit.forEach((kk, i) => norms[kk] = { pile: n('f_kp' + i), nappa: n('f_kn' + i) });
+    const fixed = {}; D.profiles.forEach(p => { const x = val('f_fx_' + p.id); if (x !== '' && +x > 0) fixed[p.id] = +x; });
+    const s = { pile_price: n('f_pp'), nappa_price: n('f_np'), k360_pile: n('f_k3p') || 1, k360_nappa: n('f_k3n') || 1, sew_rate: n('f_sr'), sew_rate360: n('f_sr3'), sales_pct: n('f_sp'), norms, fixed };
+    await q(sb.from('fin_settings').upsert({ k: 'main', v: s, updated_at: new Date().toISOString() }));
+    F.set = s; ui.sheet = null; toast('Настройки сохранены'); return true;
+  }
+  if (a === 'fexpadd') {
+    const amount = +val('e_a'); if (!(amount > 0)) { toast('Укажите сумму', 1); return true; }
+    await q(sb.from('expenses').insert({ category: val('e_c'), amount, spent_on: val('e_d') || localDate(), note: val('e_n') }));
+    ui.sheet = null; F.loaded = null; toast('Расход добавлен'); return true;
+  }
+  if (a === 'fexpdel') { await q(sb.from('expenses').delete().eq('id', v)); F.loaded = null; toast('Расход удалён'); return true; }
+  if (a === 'fcostsave') {
+    const id = +v, numOrNull = x => x === '' ? null : +x;
+    const price = numOrNull(val('c_pr'));
+    if (price !== (ord(id).price == null ? null : +ord(id).price)) await q(sb.from('orders').update({ price }).eq('id', id));
+    await q(sb.from('order_costs').upsert({ order_id: id, pile_m2: numOrNull(val('c_p')), nappa_m: numOrNull(val('c_n')), updated_at: new Date().toISOString() }));
+    await loaders.orders(); F.loaded = null; ui.sheet = null; toast('Сохранено'); return true;
+  }
+  return false;
+}
+
 /* ================= отрисовка ================= */
 function vMain() {
-  return ({ leads: vLeads, orders: vOrders, board: vOrders, fu: vFu, tasks: vTasks, lek: vLek, team: vTeam, me: vMe })[ui.tab]();
+  return ({ leads: vLeads, orders: vOrders, board: vOrders, fu: vFu, tasks: vTasks, lek: vLek, team: vTeam, me: vMe, fin: vFin })[ui.tab]();
 }
 function render() {
   const app = document.getElementById('app'); let h;
@@ -576,6 +694,7 @@ async function setStatus(o, status, extra = {}) {
 }
 async function act(a, v, el, ev) {
   const o = ui.view === 'order' ? ord(ui.id) : null, l = ui.view === 'lead' ? lead(ui.id) : null;
+  if (role() === 'admin' && /^f(m|save|exp|cost)/.test(a) && await finAct(a, v)) { render(); return; }
   switch (a) {
     case 'authmode': ui.auth = v; break;
     case 'logout': if (qrScanner) { try { await qrScanner.stop(); } catch (_) { } qrScanner = null; } await sb.auth.signOut(); D.me = null; ui.view = null; ui.tab = null; break;
