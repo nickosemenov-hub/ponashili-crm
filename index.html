@@ -522,7 +522,7 @@ function sheet() {
   if (k === 'lek' || k === 'lekfor') { const o = k === 'lekfor' ? ord(ui.id) : null; h = `<h3>Новое лекало</h3><label for="kn">Марка и модель</label><input id="kn" value="${o ? esc(o.car) : ''}" placeholder="Toyota Camry 70"><label for="ky">Годы выпуска / кузов</label><input id="ky" placeholder="2017–2024"><label for="kt">Примечание</label><input id="kt" placeholder="Подпятник, крепления, 3-й ряд…"><label for="kf">Фото лекала</label><input type="file" id="kf" accept="image/*"><button class="btn" data-a="addlek" data-v="${k}" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Сохраняю…' : 'Сохранить в базу'}</button>`; }
   if (k === 'emp') { const p = prof(arg); h = `<h3>${esc(p.full_name)}</h3><p class="mute sm">${esc(p.phone || '')}</p><label>Роль</label><div class="chips" style="flex-wrap:wrap">${['sales', 'sew', 'admin'].map(r => `<button class="${p.role === r ? 'on' : ''}" data-a="setrole" data-v="${p.id}:${r}">${ROLE[r]}</button>`).join('')}</div>${p.id !== D.me.id ? `<button class="btn ghost" data-a="toggleact" data-v="${p.id}" style="${p.active ? 'color:var(--bad)' : ''}">${p.active ? 'Отключить доступ' : 'Вернуть доступ'}</button>` : ''}<div class="sec">Отметки за месяц</div><div id="empatt" class="card sm"><div class="spin" style="margin:10px auto"></div></div>`; setTimeout(() => loadEmpAtt(p.id), 0); }
   if (k === 'rotate') h = `<h3>Создать новый QR-код?</h3><p class="mute">Старый код у входа перестанет работать. Нужно будет распечатать и повесить новый.</p><button class="btn warn" data-a="rotate">Создать новый код</button>`;
-  if (['fset', 'fexp', 'fcost'].includes(k)) h = finSheet(k, arg);
+  if (['fset', 'fexp', 'fcost', 'finc', 'frec'].includes(k)) h = finSheet(k, arg);
   if (k === 'edit') h = editSheet(arg);
   if (k === 'big') h = `<img class="big" src="${esc(ui.big)}" alt="Фото">`;
   return `<div class="ov" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div>${h}<button class="btn ghost" data-a="close">${k === 'big' ? 'Закрыть' : 'Отмена'}</button></div></div>`;
@@ -562,19 +562,41 @@ const FIN_DEF = {
   fixed: {}
 };
 const EXP_CAT = ['Аренда', 'Коммунальные', 'Реклама', 'Доставка', 'Оборудование', 'Налоги', 'Прочее'];
-const F = { set: null, costs: [], exp: [], loaded: null };
+const INC_CAT = ['Пошив на заказ', 'Чехлы', 'Ремонт', 'Продажа товара', 'Прочее'];
+const REC_PRESET = [['Аренда', 'Аренда цеха', 'month'], ['Коммунальные', 'Коммуналка', 'month'], ['Реклама', 'Реклама Instagram', 'day']];
+const F = { set: null, costs: [], exp: [], inc: [], loaded: null };
 const money = x => Math.round(x || 0).toLocaleString('ru') + ' ₸';
 const ymNow = () => localDate().slice(0, 7);
 const ymShift = (ym, d) => { const [y, m] = ym.split('-').map(Number); const t = new Date(y, m - 1 + d, 1); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); };
 const ymLabel = ym => { const [y, m] = ym.split('-').map(Number); const s = new Date(y, m - 1, 1).toLocaleDateString('ru', { month: 'long', year: 'numeric' }).replace(' г.', ''); return s[0].toUpperCase() + s.slice(1); };
-const finSet = () => { const s = F.set || {}; return { ...FIN_DEF, ...s, norms: { ...FIN_DEF.norms, ...(s.norms || {}) }, fixed: { ...(s.fixed || {}) } }; };
+const finSet = () => { const s = F.set || {}; return { ...FIN_DEF, ...s, norms: { ...FIN_DEF.norms, ...(s.norms || {}) }, fixed: { ...(s.fixed || {}) }, recurring: [...(s.recurring || [])] }; };
 async function loadFin() {
   const ym = ui.fm || ymNow(), from = ym + '-01', to = ymShift(ym, 1) + '-01';
-  const [s, c, e] = await Promise.all([
-    q(sb.from('fin_settings').select('*').eq('k', 'main').maybeSingle()),
+  const s = await q(sb.from('fin_settings').select('*').eq('k', 'main').maybeSingle());
+  F.set = s ? s.v : null;
+  try { await syncRecurring(ym); } catch (err) { console.error(err); }
+  const [c, e, i] = await Promise.all([
     q(sb.from('order_costs').select('*')),
-    q(sb.from('expenses').select('*').gte('spent_on', from).lt('spent_on', to).order('spent_on', { ascending: false }))]);
-  F.set = s ? s.v : null; F.costs = c; F.exp = e; F.loaded = ym;
+    q(sb.from('expenses').select('*').gte('spent_on', from).lt('spent_on', to).order('spent_on', { ascending: false })),
+    q(sb.from('incomes').select('*').gte('got_on', from).lt('got_on', to).order('got_on', { ascending: false }))]);
+  F.costs = c; F.exp = e; F.inc = i; F.loaded = ym;
+}
+// Постоянные расходы: раз в месяц (аренда, коммуналка) или каждый день (реклама) — списываются сами
+async function syncRecurring(ym) {
+  const list = finSet().recurring; if (!list.length || ym > ymNow()) return;
+  const [y, mo] = ym.split('-').map(Number), dim = new Date(y, mo, 0).getDate(), cur = ym === ymNow(), day = new Date().getDate();
+  const ex = await q(sb.from('expenses').select('id,auto_key,auto_final,auto_rate').eq('auto_month', ym).not('auto_key', 'is', null));
+  for (const it of list) {
+    if (it.since && ym < it.since) continue;
+    const row = ex.find(e => e.auto_key === it.id), daily = it.period === 'day';
+    const base = { category: it.category, note: it.name + (daily ? ' · ' + fmtNum(it.amount) + ' ₸ в день' : '') + ' · авто', spent_on: ym + '-01', auto_key: it.id, auto_month: ym };
+    if (cur) {
+      const amount = daily ? it.amount * day : it.amount;
+      if (row) await q(sb.from('expenses').update({ amount, auto_rate: it.amount, category: it.category, note: base.note }).eq('id', row.id));
+      else await q(sb.from('expenses').insert({ ...base, amount, auto_rate: it.amount, auto_final: false }));
+    } else if (!row) await q(sb.from('expenses').insert({ ...base, amount: daily ? it.amount * dim : it.amount, auto_rate: it.amount, auto_final: true }));
+    else if (!row.auto_final) await q(sb.from('expenses').update({ amount: daily ? +row.auto_rate * dim : +row.auto_rate, auto_final: true }).eq('id', row.id));
+  }
 }
 function calcOrder(o, S) {
   const is360 = /^360/.test(o.kit || ''), base = (o.kit || '').replace(/^360°\s*·\s*/, '');
@@ -598,27 +620,30 @@ function finMonth(ym) {
     const kits = sewR.reduce((s, r) => s + (r.o.qty || 1), 0), sewSum = sewR.reduce((s, r) => s + r.sew, 0), salSum = salR.reduce((s, r) => s + r.sales, 0);
     return { p, fixed, kits, sewSum, salN: salR.length, salSum, total: fixed + sewSum + salSum };
   }).filter(x => x.total > 0 || x.fixed > 0);
-  const payroll = pay.reduce((s, x) => s + x.total, 0), other = F.exp.reduce((s, e) => s + (+e.amount || 0), 0);
+  const payroll = pay.reduce((s, x) => s + x.total, 0), other = F.exp.reduce((s, e) => s + (+e.amount || 0), 0), extra = F.inc.reduce((s, e) => s + (+e.amount || 0), 0);
   const pileC = sum('pileCost'), nappaC = sum('nappaCost');
   const pipe = D.orders.filter(o => !['done', 'cancel'].includes(o.status));
-  return { S, rows, income, pileC, nappaC, pay, payroll, other, left: income - pileC - nappaC - payroll - other, noPrice: rows.filter(r => !(+r.o.price)), pipeSum: pipe.reduce((s, o) => s + (+o.price || 0), 0), pipeN: pipe.length };
+  return { S, rows, orderIncome: income, extra, income: income + extra, pileC, nappaC, pay, payroll, other, left: income + extra - pileC - nappaC - payroll - other, noPrice: rows.filter(r => !(+r.o.price)), pipeSum: pipe.reduce((s, o) => s + (+o.price || 0), 0), pipeN: pipe.length };
 }
 function vFin() {
   const ym = ui.fm || (ui.fm = ymNow());
   if (F.loaded !== ym) { loadFin().then(render).catch(fail); return top('Финансы') + '<main><div class="spin"></div></main>' + tabbar(); }
   const M = finMonth(ym), S = M.S, base = Math.max(M.income, 1);
-  const bars = [['Доход', M.income, 'var(--ok)'], ['Ворс', M.pileC, '#8a7340'], ['Наппа', M.nappaC, '#6b5a2e'], ['Зарплаты', M.payroll, '#6fa8dc'], ['Прочие расходы', M.other, '#b48cdc'], ['Осталось компании', Math.max(M.left, 0), 'var(--sun)']];
+  const bars = [['Доход с ковриков', M.orderIncome, 'var(--ok)'], ['Прочий доход', M.extra, '#5fc48a'], ['Ворс', M.pileC, '#8a7340'], ['Наппа', M.nappaC, '#6b5a2e'], ['Зарплаты', M.payroll, '#6fa8dc'], ['Прочие расходы', M.other, '#b48cdc'], ['Осталось компании', Math.max(M.left, 0), 'var(--sun)']];
   return top('Финансы', 0, `<button class="ib" data-a="sheet" data-v="fset" aria-label="Настройки финансов">⚙</button>`) + `<main>
 <div class="row" style="margin-bottom:10px"><button class="ib" data-a="fm" data-v="-1" aria-label="Прошлый месяц">‹</button><b class="grow" style="text-align:center;font-size:17px">${ymLabel(ym)}</b><button class="ib" data-a="fm" data-v="1" aria-label="Следующий месяц" ${ym >= ymNow() ? 'disabled style="opacity:.3"' : ''}>›</button></div>
+<div class="two" style="margin-bottom:10px"><button class="btn ok" style="margin:0" data-a="sheet" data-v="finc">+ Доход</button><button class="btn alt" style="margin:0" data-a="sheet" data-v="fexp">+ Расход</button></div>
 ${!S.pile_price || !S.nappa_price ? `<button class="card" data-a="sheet" data-v="fset" style="width:100%;text-align:left;border:2px dashed var(--warn)"><b style="color:var(--warn)">Укажите цены ворса и наппы</b><div class="mute sm">Без них расход материалов считается как 0 ₸. Нормы расхода и ставки — примерные, проверьте их.</div></button>` : ''}
 <div class="card" style="background:${M.left >= 0 ? 'linear-gradient(160deg,#1d3a25,#161914)' : 'linear-gradient(160deg,#3a1d1d,#161914)'}"><div class="mute sm">Осталось компании</div><div style="font-size:34px;font-weight:800;color:${M.left >= 0 ? 'var(--sun)' : 'var(--bad)'}">${money(M.left)}</div><div class="mute sm">${M.income ? 'Рентабельность ' + Math.round(M.left / M.income * 100) + '% · ' : ''}${M.rows.length} заказ(ов) выдано</div>
 <div style="margin-top:12px">${bars.map(([l, v, c]) => `<div style="margin:7px 0"><div class="row sm"><span class="grow">${l}</span><b>${money(v)}</b></div><div style="height:8px;border-radius:4px;background:#0f110e;margin-top:3px"><div style="height:100%;width:${Math.min(100, v / base * 100)}%;background:${c};border-radius:4px"></div></div></div>`).join('')}</div></div>
 <div class="kp"><div><b>${money(M.rows.length ? M.income / M.rows.length : 0).replace(' ₸', '')}</b><span>средний чек, ₸</span></div><div><b>${M.pipeN}</b><span>заказов в работе</span></div><div><b>${money(M.pipeSum).replace(' ₸', '')}</b><span>ожидается, ₸</span></div></div>
 ${M.noPrice.length ? `<div class="card" style="border-color:var(--warn)"><b style="color:var(--warn)">Без цены: ${M.noPrice.length}</b><div class="mute sm">${M.noPrice.map(r => esc(r.o.code)).join(', ')} — нажмите на заказ ниже и укажите цену</div></div>` : ''}
 <div class="sec">Зарплаты за месяц · ${money(M.payroll)}</div>${M.pay.map(x => `<div class="card row"><span class="av" style="background:${colOf(x.p.full_name)}">${ini(x.p.full_name)}</span><div class="grow"><b>${esc(x.p.full_name)}</b><div class="mute sm">${[x.fixed ? 'оклад ' + money(x.fixed) : '', x.kits ? x.kits + ' компл. × ставка = ' + money(x.sewSum) : '', x.salN ? x.salN + ' продаж × ' + S.sales_pct + '% = ' + money(x.salSum) : ''].filter(Boolean).join(' · ')}</div></div><b>${money(x.total)}</b></div>`).join('') || '<div class="empty" style="padding:16px">Нет начислений за этот месяц</div>'}
-<div class="sec row"><span class="grow">Прочие расходы · ${money(M.other)}</span><button class="pill" data-a="sheet" data-v="fexp" style="min-height:32px">+ Расход</button></div>${F.exp.map(e => `<div class="card row" style="padding:10px 14px"><div class="grow"><b>${esc(e.category)}</b><div class="mute sm">${fday(e.spent_on)}${e.note ? ' · ' + esc(e.note) : ''}</div></div><b>${money(e.amount)}</b><button class="ib" data-a="fexpdel" data-v="${e.id}" aria-label="Удалить расход" style="width:36px;height:36px;color:var(--bad)">×</button></div>`).join('') || '<div class="mute sm" style="margin:0 4px">Аренда, коммунальные, реклама и т. п.</div>'}
+<div class="sec row"><span class="grow">Прочий доход · ${money(M.extra)}</span><button class="pill" data-a="sheet" data-v="finc" style="min-height:32px">+ Доход</button></div>${F.inc.map(e => `<div class="card row" style="padding:10px 14px"><div class="grow"><b>${esc(e.category)}</b><div class="mute sm">${fday(e.got_on)}${e.note ? ' · ' + esc(e.note) : ''}</div></div><b style="color:var(--ok)">+${money(e.amount)}</b><button class="ib" data-a="fincdel" data-v="${e.id}" aria-label="Удалить доход" style="width:36px;height:36px;color:var(--bad)">×</button></div>`).join('') || '<div class="mute sm" style="margin:0 4px">Заказы помимо ковриков, продажи и т. п.</div>'}
+<div class="sec row"><span class="grow">Постоянные расходы</span><button class="pill" data-a="sheet" data-v="frec" style="min-height:32px">+ Добавить</button></div>${S.recurring.map(it => `<button class="card row" data-a="sheet" data-v="frec:${esc(it.id)}" style="width:100%;text-align:left;padding:10px 14px"><div class="grow"><b>${esc(it.name)}</b><div class="mute sm">${esc(it.category)} · списывается ${it.period === 'day' ? 'каждый день' : 'раз в месяц'}</div></div><b>${money(it.amount)}${it.period === 'day' ? ' / день' : ' / мес'}</b></button>`).join('') || '<div class="mute sm" style="margin:0 4px">Аренда, коммуналка, рекламный бюджет — добавьте один раз, дальше списывается само</div>'}
+<div class="sec row"><span class="grow">Прочие расходы · ${money(M.other)}</span><button class="pill" data-a="sheet" data-v="fexp" style="min-height:32px">+ Расход</button></div>${F.exp.map(e => `<div class="card row" style="padding:10px 14px"><div class="grow"><b>${esc(e.category)}</b>${e.auto_key ? ' <span class="pill" style="background:var(--chip);color:var(--sun)">авто</span>' : ''}<div class="mute sm">${fday(e.spent_on)}${e.note ? ' · ' + esc(e.note) : ''}</div></div><b>${money(e.amount)}</b><button class="ib" data-a="fexpdel" data-v="${e.id}" aria-label="Удалить расход" style="width:36px;height:36px;color:var(--bad)">×</button></div>`).join('') || '<div class="mute sm" style="margin:0 4px">Аренда, коммунальные, реклама и т. п.</div>'}
 <div class="sec">Выданные заказы</div>${M.rows.map(r => `<button class="card" data-a="sheet" data-v="fcost:${r.o.id}" style="display:block;width:100%;text-align:left;padding:12px 14px"><div class="row"><b>${esc(r.o.code)}</b><span class="grow mute sm">${esc(r.o.car)}</span><b>${+r.o.price ? money(r.o.price) : '<span style="color:var(--warn)">нет цены</span>'}</b></div><div class="mute sm" style="margin-top:4px">ворс ${+r.pile.toFixed(2)} м² · наппа ${+r.nappa.toFixed(1)} м${r.fact ? ' (факт)' : ''} · материалы ${money(r.pileCost + r.nappaCost)} · ЗП ${money(r.sew + r.sales)}</div><div class="sm" style="margin-top:2px;font-weight:800;color:${r.profit >= 0 ? 'var(--ok)' : 'var(--bad)'}">Прибыль ${money(r.profit)}</div></button>`).join('') || '<div class="empty" style="padding:16px">В этом месяце заказы ещё не выдавались</div>'}
-<p class="mute sm" style="margin:14px 4px">Доход считается по заказам со статусом «Выдан» в выбранном месяце. Расход ворса и наппы — по нормам из настроек (⚙) или по факту, если его указать в заказе.</p></main>` + tabbar();
+<p class="mute sm" style="margin:14px 4px">Доход считается по заказам со статусом «Выдан» в выбранном месяце. Расход ворса и наппы — по нормам из настроек (⚙) или по факту, если его указать в заказе. Постоянные расходы списываются сами: помесячные — в начале месяца, дневные (реклама) — каждый день.</p></main>` + tabbar();
 }
 function finSheet(k, arg) {
   const S = finSet();
@@ -631,6 +656,15 @@ function finSheet(k, arg) {
 <div class="sec">Зарплата</div><div class="two"><div><label for="f_sr">Швее за комплект, ₸</label>${minp('f_sr', S.sew_rate)}</div><div><label for="f_sr3">За комплект 360°, ₸</label>${minp('f_sr3', S.sew_rate360)}</div></div><label for="f_sp">Менеджеру, % от суммы заказа</label>${num('f_sp', S.sales_pct)}
 <div class="sec">Оклады в месяц</div>${staff.map(p => `<div class="row" style="margin-bottom:6px"><span class="grow sm">${esc(p.full_name)}<br><span class="mute">${ROLE[p.role]}</span></span><input id="f_fx_${p.id}" type="text" inputmode="numeric" data-money value="${fmtNum(S.fixed[p.id] || '')}" placeholder="0" style="width:130px;min-height:40px" aria-label="Оклад ${esc(p.full_name)}"></div>`).join('')}
 <button class="btn" data-a="fsave">Сохранить</button>`;
+  }
+  if (k === 'finc') return `<h3>Прочий доход</h3><label for="i_c">Откуда</label>${sel('i_c', INC_CAT)}<label for="i_a">Сумма, ₸</label>${minp('i_a', '', '50 000')}<label for="i_d">Дата</label><input id="i_d" type="date" value="${(ui.fm || ymNow()) === ymNow() ? localDate() : (ui.fm + '-01')}"><label for="i_n">Комментарий</label><input id="i_n" placeholder="Напр.: чехлы на сиденья Camry"><button class="btn ok" data-a="fincadd">Добавить доход</button>`;
+  if (k === 'frec') {
+    const it = S.recurring.find(x => x.id === arg) || null;
+    return `<h3>${it ? 'Постоянный расход' : 'Новый постоянный расход'}</h3>${it ? '' : `<div class="chips" style="flex-wrap:wrap">${REC_PRESET.map(([c, n, p]) => `<button data-a="frecpre" data-v="${c}|${n}|${p}">${esc(n)}</button>`).join('')}</div>`}
+<label for="r_n">Название</label><input id="r_n" value="${esc(it?.name || '')}" placeholder="Аренда цеха"><label for="r_c">Статья</label>${sel('r_c', EXP_CAT, it?.category || 'Аренда')}
+<div class="two"><div><label for="r_a">Сумма, ₸</label>${minp('r_a', it?.amount ?? '', '200 000')}</div><div><label for="r_p">Как списывать</label><select id="r_p"><option value="month"${it?.period !== 'day' ? ' selected' : ''}>раз в месяц</option><option value="day"${it?.period === 'day' ? ' selected' : ''}>каждый день</option></select></div></div>
+<p class="mute sm">«Каждый день» — для рекламного бюджета: в текущем месяце списывается сумма × прошедшие дни, за прошлые месяцы — за все дни месяца.</p>
+<button class="btn" data-a="frecsave" data-v="${it ? esc(it.id) : ''}">Сохранить</button>${it ? `<button class="btn ghost" style="color:var(--bad)" data-a="frecdel" data-v="${esc(it.id)}">Перестать списывать</button>` : ''}`;
   }
   if (k === 'fexp') return `<h3>Новый расход</h3><label for="e_c">Статья</label>${sel('e_c', EXP_CAT)}<label for="e_a">Сумма, ₸</label>${minp('e_a', '')}<label for="e_d">Дата</label><input id="e_d" type="date" value="${(ui.fm || ymNow()) === ymNow() ? localDate() : (ui.fm + '-01')}"><label for="e_n">Комментарий</label><input id="e_n" placeholder="Напр.: аренда цеха за декабрь"><p class="mute sm">Закуп ворса и наппы сюда не вносите — их расход уже считается по заказам.</p><button class="btn" data-a="fexpadd">Добавить</button>`;
   if (k === 'fcost') {
@@ -650,6 +684,7 @@ async function finAct(a, v) {
     const fixed = {}; D.profiles.forEach(p => { const x = money2num(val('f_fx_' + p.id)); if (x > 0) fixed[p.id] = x; });
     const m = id => money2num(val(id)) || 0;
     const s = { pile_price: m('f_pp'), nappa_price: m('f_np'), k360_pile: n('f_k3p') || 1, k360_nappa: n('f_k3n') || 1, sew_rate: m('f_sr'), sew_rate360: m('f_sr3'), sales_pct: n('f_sp'), norms, fixed };
+    s.recurring = finSet().recurring;
     await q(sb.from('fin_settings').upsert({ k: 'main', v: s, updated_at: new Date().toISOString() }));
     F.set = s; ui.sheet = null; toast('Настройки сохранены'); return true;
   }
@@ -657,6 +692,29 @@ async function finAct(a, v) {
     const amount = money2num(val('e_a')) || 0; if (!(amount > 0)) { toast('Укажите сумму', 1); return true; }
     await q(sb.from('expenses').insert({ category: val('e_c'), amount, spent_on: val('e_d') || localDate(), note: val('e_n') }));
     ui.sheet = null; F.loaded = null; toast('Расход добавлен'); return true;
+  }
+  if (a === 'fincadd') {
+    const amount = money2num(val('i_a')) || 0; if (!(amount > 0)) { toast('Укажите сумму', 1); return true; }
+    await q(sb.from('incomes').insert({ category: val('i_c'), amount, got_on: val('i_d') || localDate(), note: val('i_n') }));
+    ui.sheet = null; F.loaded = null; toast('Доход добавлен: <b>' + money(amount) + '</b>'); return true;
+  }
+  if (a === 'fincdel') { await q(sb.from('incomes').delete().eq('id', v)); F.loaded = null; toast('Доход удалён'); return true; }
+  if (a === 'frecpre') { const [c, n, p] = v.split('|'); document.getElementById('r_n').value = n; document.getElementById('r_c').value = c; document.getElementById('r_p').value = p; return 'keep'; }
+  if (a === 'frecsave' || a === 'frecdel') {
+    const S = finSet(); let list = S.recurring;
+    if (a === 'frecdel') list = list.filter(x => x.id !== v);
+    else {
+      const amount = money2num(val('r_a')) || 0, name = val('r_n');
+      if (!name || !(amount > 0)) { toast('Укажите название и сумму', 1); return true; }
+      const item = { id: v || ('r' + Date.now().toString(36)), name, category: val('r_c'), amount, period: val('r_p') };
+      const old = list.find(x => x.id === v);
+      item.since = old?.since || ymNow();
+      list = old ? list.map(x => x.id === v ? item : x) : [...list, item];
+    }
+    const nv = { ...(F.set || {}), recurring: list };
+    await q(sb.from('fin_settings').upsert({ k: 'main', v: nv, updated_at: new Date().toISOString() }));
+    if (a === 'frecdel') await q(sb.from('expenses').delete().eq('auto_key', v).eq('auto_month', ymNow()));
+    F.set = nv; F.loaded = null; ui.sheet = null; toast(a === 'frecdel' ? 'Больше не списывается' : 'Сохранено — списывается автоматически'); return true;
   }
   if (a === 'fexpdel') { await q(sb.from('expenses').delete().eq('id', v)); F.loaded = null; toast('Расход удалён'); return true; }
   if (a === 'fcostsave') {
@@ -719,7 +777,7 @@ async function setStatus(o, status, extra = {}) {
 }
 async function act(a, v, el, ev) {
   const o = ui.view === 'order' ? ord(ui.id) : null, l = ui.view === 'lead' ? lead(ui.id) : null;
-  if (role() === 'admin' && /^f(m|save|exp|cost)/.test(a) && await finAct(a, v)) { render(); return; }
+  if (role() === 'admin' && /^f(m|save|exp|cost|inc|rec)/.test(a)) { const r = await finAct(a, v); if (r === 'keep') return; if (r) { render(); return; } }
   switch (a) {
     case 'authmode': ui.auth = v; break;
     case 'logout': if (qrScanner) { try { await qrScanner.stop(); } catch (_) { } qrScanner = null; } await sb.auth.signOut(); D.me = null; ui.view = null; ui.tab = null; break;
